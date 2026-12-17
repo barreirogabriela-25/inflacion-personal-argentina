@@ -1,0 +1,98 @@
+"""Calculadora de inflación personal mensual (Argentina).
+
+Datos: INDEC, IPC de noviembre 2026 (publicado el 15/12/2026).
+Para actualizarla, cambiá MES, OFICIAL y DATOS con el informe nuevo.
+"""
+import re
+
+MES = "noviembre 2026"
+REGIONES = ["Nacional", "GBA", "Pampeana", "Noreste", "Noroeste", "Cuyo", "Patagonia"]
+OFICIAL = [1.5, 1.8, 1.4, 0.6, 0.6, 1.6, 2.2]
+
+# Variación mensual (%) por rubro, en el mismo orden que REGIONES
+DATOS = {
+    "Alimentos y bebidas sin alcohol": [0.1, 0.2, 0.1, -1.1, -0.7, -0.5, 1.7],
+    "Bebidas alcohólicas y tabaco":    [0.6, 0.7, 0.5, 0.5, 0.4, 0.8, 1.0],
+    "Ropa y calzado":                  [1.4, 1.5, 1.1, 3.7, 1.0, 1.2, 0.7],
+    "Alquiler, luz, gas y agua":       [3.5, 3.0, 4.6, -0.2, 1.7, 7.0, 4.6],
+    "Equipamiento del hogar y limpieza": [2.6, 2.9, 2.3, 2.4, 2.0, 3.2, 1.7],
+    "Salud":                           [2.0, 2.4, 1.6, 1.8, 1.2, 1.9, 2.7],
+    "Transporte":                      [1.5, 1.9, 1.3, 1.1, 1.0, 0.5, 1.8],
+    "Internet y teléfono":             [2.1, 2.3, 1.9, 1.9, 1.9, 1.8, 1.8],
+    "Recreación y cultura":            [2.7, 2.8, 2.4, 3.3, 2.2, 3.5, 3.1],
+    "Educación":                       [1.8, 1.9, 1.7, 1.8, 1.2, 2.3, 1.4],
+    "Restaurantes y hoteles":          [1.7, 2.3, 1.2, 1.8, 1.0, 1.6, 1.2],
+    "Otros bienes y servicios":        [1.9, 1.8, 2.0, 2.5, 1.1, 1.5, 2.0],
+}
+
+
+def leer_monto(texto):
+    """Acepta 150000, 150.000, $150.000,50. Enter = 0."""
+    while True:
+        s = input(texto).replace("$", "").replace(" ", "")
+        if not s:
+            return 0.0
+        if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", s):
+            s = s.replace(".", "")
+        try:
+            valor = float(s.replace(",", "."))
+            if 0 <= valor < float("inf"):
+                return valor
+        except ValueError:
+            pass
+        print("  Ingresá un número positivo.")
+
+
+def elegir_region():
+    for i, nombre in enumerate(REGIONES, 1):
+        print(f"  {i}. {nombre}")
+    while True:
+        op = input("Elegí tu región: ").strip()
+        if op in [str(i) for i in range(1, len(REGIONES) + 1)]:
+            return int(op) - 1
+        print("  Opción inválida.")
+
+
+def calcular(gastos, region):
+    """Promedio de la inflación de cada rubro, ponderado por tu gasto."""
+    total = sum(gastos.values())
+    aumento = sum(monto * DATOS[r][region] / 100 for r, monto in gastos.items())
+    return total, aumento, aumento / total * 100
+
+
+def main():
+    print(f"=== Tu inflación personal ({MES}) ===")
+    resultados = []
+    while True:
+        nombre = input("\nNombre: ").strip() or "Vos"
+        region = elegir_region()
+        print("\n¿Cuánto gastaste en cada rubro el mes anterior? (Enter si nada)")
+        gastos = {rubro: leer_monto(f"  {rubro}: $") for rubro in DATOS}
+
+        if sum(gastos.values()) == 0:
+            print("No cargaste ningún gasto.")
+        else:
+            total, aumento, inflacion = calcular(gastos, region)
+            print(f"\n--- Resultado de {nombre} ---")
+            for rubro, monto in gastos.items():
+                if monto:
+                    var = DATOS[rubro][region]
+                    print(f"{rubro:<34} {monto / total:6.1%} del gasto | {var:+.1f}% | ${monto * var / 100:,.0f}")
+            print(f"\nGasto total: ${total:,.0f}")
+            print(f"Para comprar lo mismo necesitás: ${total + aumento:,.0f} (${aumento:+,.0f})")
+            print(f"TU INFLACIÓN: {inflacion:.2f}%")
+            print(f"INDEC {REGIONES[region]}: {OFICIAL[region]:.1f}% "
+                  f"(diferencia: {inflacion - OFICIAL[region]:+.2f} puntos)")
+            resultados.append((nombre, inflacion))
+
+        if input("\n¿Cargar otra persona? (s/n): ").strip().lower() != "s":
+            break
+
+    if len(resultados) > 1:
+        print("\n=== Comparación ===")
+        for nombre, inf in sorted(resultados, key=lambda x: x[1], reverse=True):
+            print(f"{nombre:<15} {inf:.2f}%")
+
+
+if __name__ == "__main__":
+    main()
